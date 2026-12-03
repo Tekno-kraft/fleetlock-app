@@ -1,0 +1,25 @@
+{
+  "name": "@fleetlock/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "fleetlock": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@fleetlock/sdk": "workspace:*",
+    "chalk": "5.4.0",
+    "commander": "12.1.0",
+    "zod": "3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "5.7.2",
+    "vitest": "2.1.8"
+  }
+}
