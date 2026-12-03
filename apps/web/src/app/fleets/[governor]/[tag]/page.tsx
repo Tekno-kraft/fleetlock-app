@@ -2,7 +2,19 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Layers, RefreshCw, AlertTriangle } from "lucide-react";
+import { FleetGovernorClient } from "@fleetlock/sdk";
+import {
+  ArrowLeft,
+  Layers,
+  RefreshCw,
+  AlertTriangle,
+  Rocket,
+  PauseCircle,
+  PlayCircle,
+} from "lucide-react";
+import { ProposeUpgradeModal } from "@/components/ProposeUpgradeModal";
+import { SimulationPanel } from "@/components/SimulationPanel";
+import { useWallet } from "@/components/WalletConnect";
 import {
   getFleetDetail,
   listProposals,
@@ -10,6 +22,7 @@ import {
   type ApiGovernorConfig,
   type ApiProposal,
 } from "@/lib/api";
+import { createBrowserRpcClient, createFreighterSigner } from "@/lib/wallet";
 
 export default function FleetDetailPage({
   params,
@@ -20,6 +33,7 @@ export default function FleetDetailPage({
   const governor = decodeURIComponent(rawGov);
   const tag = decodeURIComponent(rawTag);
 
+  const { address } = useWallet();
   const [fleet, setFleet] = useState<ApiFleet | null>(null);
   const [instances, setInstances] = useState<string[]>([]);
   const [governorConfig, setGovernorConfig] =
@@ -27,6 +41,8 @@ export default function FleetDetailPage({
   const [proposals, setProposals] = useState<ApiProposal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [pauseBusy, setPauseBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,6 +69,28 @@ export default function FleetDetailPage({
     void load();
   }, [load]);
 
+  const isGuardian =
+    Boolean(address) && governorConfig?.guardian === address;
+
+  const handleTogglePause = async () => {
+    if (!address || !fleet) return;
+    setPauseBusy(true);
+    setError(null);
+    try {
+      const rpc = createBrowserRpcClient();
+      const gov = new FleetGovernorClient(rpc, governor);
+      const signer = createFreighterSigner(address);
+      await gov.setPaused(signer, !fleet.paused);
+      await load();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update pause state"
+      );
+    } finally {
+      setPauseBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -72,15 +110,51 @@ export default function FleetDetailPage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {fleet && isGuardian && (
+            <button
+              type="button"
+              onClick={() => void handleTogglePause()}
+              disabled={pauseBusy}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${
+                fleet.paused
+                  ? "bg-emerald-600 hover:bg-emerald-500"
+                  : "bg-rose-600 hover:bg-rose-500"
+              }`}
+            >
+              {fleet.paused ? (
+                <>
+                  <PlayCircle className="h-4 w-4" />
+                  {pauseBusy ? "Unpausing…" : "Unpause Governor"}
+                </>
+              ) : (
+                <>
+                  <PauseCircle className="h-4 w-4" />
+                  {pauseBusy ? "Pausing…" : "Emergency Pause"}
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-indigo-500"
+          >
+            <Rocket className="h-4 w-4" />
+            Propose Upgrade
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -128,6 +202,8 @@ export default function FleetDetailPage({
           </div>
         </div>
       )}
+
+      <SimulationPanel governor={governor} tag={tag} />
 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
@@ -192,6 +268,15 @@ export default function FleetDetailPage({
           </div>
         )}
       </section>
+
+      <ProposeUpgradeModal
+        governor={governor}
+        tag={tag}
+        minTimelockSecs={governorConfig?.minTimelockSecs ?? "3600"}
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSubmitted={() => void load()}
+      />
     </div>
   );
 }
