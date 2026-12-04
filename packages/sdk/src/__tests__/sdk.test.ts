@@ -1,4 +1,4 @@
-import { nativeToScVal, rpc } from "@stellar/stellar-sdk";
+import { nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { FleetGovernorClient, parseProposalStatus } from "../governor.js";
 import { FleetRegistryClient } from "../registry.js";
@@ -80,7 +80,7 @@ describe("FleetRegistryClient & FleetSimulator", () => {
           };
         }
         if (contractId === SAMPLE_REGISTRY && method === "get_instance") {
-          const idx = args?.[2]?.u32();
+          const idx = args?.[2] ? scValToNative(args[2]) : null;
           return idx === 0 ? SAMPLE_INSTANCE : null;
         }
         return null;

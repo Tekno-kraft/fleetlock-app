@@ -17,7 +17,7 @@
     "lint": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "13.1.0"
+    "@stellar/stellar-sdk": "17.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
