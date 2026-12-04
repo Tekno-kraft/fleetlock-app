@@ -1,0 +1,11 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: FleetLock Docs
+  structure:
+    - type: space
+      key: fleetlock-docs
+      title: FleetLock Docs
+      path: /
+      default: true
+      content:
+        directory: .
