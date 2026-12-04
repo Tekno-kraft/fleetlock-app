@@ -2,3 +2,6 @@ packages:
   - "packages/*"
   - "indexer"
   - "apps/*"
+allowBuilds:
+  esbuild: true
+  sharp: true
