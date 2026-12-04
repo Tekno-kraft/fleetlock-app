@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug in @fleetlock/sdk, @fleetlock/cli, @fleetlock/indexer, or @fleetlock/web
+title: "fix(<scope>): <short description>"
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Affected Package
+      options:
+        - packages/sdk
+        - packages/cli
+        - indexer
+        - apps/web
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include the exact error output, HTTP status, or Soroban RPC response.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Run `...`
+        2. Observe `...`
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "Node v20.18+, pnpm 9.15+, OS, browser/Freighter version"
