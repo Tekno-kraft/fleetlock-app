@@ -31,7 +31,10 @@ export type IndexerConfig = z.infer<typeof EnvSchema>;
 export function loadConfig(
   env: Record<string, string | undefined> = process.env
 ): IndexerConfig {
-  return EnvSchema.parse(env);
+  return EnvSchema.parse({
+    ...env,
+    INDEXER_PORT: env.INDEXER_PORT ?? env.PORT,
+  });
 }
 
 export function createLogger(level: IndexerConfig["LOG_LEVEL"] = "info"): Logger {
