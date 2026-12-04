@@ -62,6 +62,12 @@ export class SorobanPoller {
       govClient.isPaused(),
     ]);
     await this.deps.db.upsertGovernor(governorId, config, paused);
+
+    for (let id = 1n; ; id++) {
+      const proposal = await govClient.getProposal(id);
+      if (!proposal) break;
+      await this.deps.db.upsertProposal(governorId, proposal);
+    }
   }
 
   async pollOnce(): Promise<number> {
