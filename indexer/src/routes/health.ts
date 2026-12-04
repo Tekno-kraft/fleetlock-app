@@ -3,7 +3,8 @@ import type { DatabaseClient } from "../db/client.js";
 
 export function registerHealthRoutes(
   app: FastifyInstance,
-  db: DatabaseClient
+  db: DatabaseClient,
+  pollIntervalMs: number
 ): void {
   app.get("/health", async (_req, reply) => {
     try {
@@ -11,7 +12,13 @@ export function registerHealthRoutes(
       if (!ok) {
         return reply.code(503).send({ status: "degraded", db: "disconnected" });
       }
-      return reply.send({ status: "ok", db: "connected" });
+      const lastSyncedLedger = await db.getCursor("soroban_events");
+      return reply.send({
+        status: "ok",
+        db: "connected",
+        lastSyncedLedger,
+        pollIntervalMs,
+      });
     } catch {
       return reply.code(503).send({ status: "degraded", db: "disconnected" });
     }
