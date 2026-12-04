@@ -11,6 +11,7 @@ const SAMPLE_HASH =
 function createMockDb(): DatabaseClient {
   return {
     ping: vi.fn().mockResolvedValue(true),
+    getCursor: vi.fn().mockResolvedValue(42100),
     listFleets: vi.fn().mockResolvedValue([
       {
         governor: SAMPLE_GOVERNOR,
@@ -84,10 +85,30 @@ describe("Indexer Fastify REST routes", () => {
     const app = await buildApp({
       db: createMockDb(),
       simulator: {} as FleetSimulator,
+      pollIntervalMs: 2500,
     });
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: "ok", db: "connected" });
+    expect(res.json()).toEqual({
+      status: "ok",
+      db: "connected",
+      lastSyncedLedger: 42100,
+      pollIntervalMs: 2500,
+    });
+    await app.close();
+  });
+
+  it("GET /health reports a null cursor before the first sync", async () => {
+    const db = createMockDb();
+    vi.mocked(db.getCursor).mockResolvedValueOnce(null);
+    const app = await buildApp({ db, simulator: {} as FleetSimulator });
+    const res = await app.inject({ method: "GET", url: "/health" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      lastSyncedLedger: null,
+      pollIntervalMs: 5000,
+    });
     await app.close();
   });
 

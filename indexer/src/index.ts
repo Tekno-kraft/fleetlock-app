@@ -18,6 +18,7 @@ export interface AppDeps {
   db: DatabaseClient;
   simulator: FleetSimulator;
   logger?: Logger;
+  pollIntervalMs?: number;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -29,7 +30,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     origin: true,
   });
 
-  registerHealthRoutes(app, deps.db);
+  registerHealthRoutes(app, deps.db, deps.pollIntervalMs ?? 5000);
   registerFleetRoutes(app, deps.db, deps.simulator);
   registerProposalRoutes(app, deps.db);
 
@@ -63,7 +64,12 @@ async function main(): Promise<void> {
     pollIntervalMs: config.POLL_INTERVAL_MS,
   });
 
-  const app = await buildApp({ db, simulator, logger });
+  const app = await buildApp({
+    db,
+    simulator,
+    logger,
+    pollIntervalMs: config.POLL_INTERVAL_MS,
+  });
 
   try {
     await poller.syncInitialState();
