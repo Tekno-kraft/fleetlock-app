@@ -1,6 +1,7 @@
 # FleetLock App
 
 [![CI](https://github.com/Tekno-kraft/fleetlock-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Tekno-kraft/fleetlock-app/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-0ea5e9.svg)](https://tekno-kraft.github.io/fleetlock-app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Stellar Soroban](https://img.shields.io/badge/Stellar-Soroban%20Testnet-7c3aed.svg)](https://soroban-testnet.stellar.org)
 
@@ -12,6 +13,7 @@
 
 | Service | URL |
 | :--- | :--- |
+| **Documentation (GitHub Pages)** | https://tekno-kraft.github.io/fleetlock-app/ |
 | **Operator Dashboard (Vercel)** | https://fleetlock-app-apps-omqxzzlgb-omareserome-3690.vercel.app |
 | **Indexer REST API (Render)** | https://fleetlock-indexer.onrender.com/health |
 | **Smart Contracts Repo** | https://github.com/Tekno-kraft/fleetlock-contract |
