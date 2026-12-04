@@ -18,6 +18,42 @@ stateDiagram-v2
 - **Queued → Executed:** Triggered by `execute_upgrade` when `!is_paused()` and `ledger.timestamp() >= eta`. Updates `env.executable_refs().set(&tag, &new_wasm_hash)` on `fleet-governor` and calls `sync_wasm_hash` on `fleet-registry`.
 - **Pending or Queued → Vetoed:** Triggered when the `guardian` calls `veto_upgrade(guardian, proposal_id, reason)`. Terminal state.
 
+---
+
+## Upgrade Sequence
+
+```mermaid
+sequenceDiagram
+    participant SignerA as Signer A
+    participant SignerB as Signer B
+    participant Gov as fleet-governor
+    participant Guard as Guardian
+    participant Reg as fleet-registry
+
+    SignerA->>Gov: propose_upgrade(tag, v2_hash, 300, uri)
+    Gov-->>SignerA: proposal_id = 1 (Pending, 1/2)
+    SignerB->>Gov: approve_upgrade(1)
+    Gov-->>SignerB: Queued (2/2, eta = now + 300s)
+    Note over Guard,Gov: 300s review window (guardian may veto or pause)
+    SignerA->>Gov: execute_upgrade(1)
+    Gov->>Gov: executable_refs().set(tag, v2_hash)
+    Gov->>Reg: sync_wasm_hash(governor, tag, v2_hash)
+```
+
+---
+
+## Safety Guarantees & Failure Modes
+
+| Scenario | Protocol Response |
+| :--- | :--- |
+| **1 of M signers compromised** | Cannot queue an upgrade alone when `threshold > 1`. |
+| **Quorum compromised** | Must still wait `timelock_secs`; guardian can call `veto_upgrade` or `set_paused(true)`. |
+| **Execution attempted before `eta`** | Reverts with `GovernorError::TimelockNotElapsed (10)`. |
+| **Upgrade proposed while paused** | Reverts with `GovernorError::ContractPaused (11)`. |
+| **Same WASM hash proposed** | Reverts with `GovernorError::SameWasmHash (6)`. |
+
+---
+
 ## Storage & TTL Parameters
 
 Soroban archives contract entries when their time-to-live (TTL) expires. `fleet-governor` and `fleet-registry` extend TTLs on every read/write using these exact constants (at ~5 seconds per ledger):
@@ -26,6 +62,8 @@ Soroban archives contract entries when their time-to-live (TTL) expires. `fleet-
 | :--- | :--- | :--- | :--- |
 | **Instance** | `Config`, `Paused`, `NextProposalId`, `FleetCount` | `100_800` ledgers (~7 days) | `518_400` ledgers (~30 days) |
 | **Persistent** | `Fleet`, `FleetKey`, `Instance`, `TagHash`, `Proposal` | `518_400` ledgers (~30 days) | `3_110_400` ledgers (~180 days) |
+
+---
 
 ## Worked Example: 50-Instance `demo-vault` Fleet
 
