@@ -1,4 +1,4 @@
-import { nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Account, nativeToScVal, rpc, scValToNative, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { FleetGovernorClient, parseProposalStatus } from "../governor.js";
 import { FleetRegistryClient } from "../registry.js";
@@ -27,7 +27,7 @@ const SAMPLE_CONTRACT =
 const SAMPLE_TX_HASH =
   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const SAMPLE_SIGNED_XDR =
-  "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==";
+  "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==";
 
 describe("RPC & XDR helpers", () => {
   it("converts 32-byte hex strings to Uint8Array and back", () => {
@@ -167,18 +167,16 @@ describe("SorobanRpcClient.prepareContractCall", () => {
 
     const server = rpcClient.getServer();
 
-    vi.spyOn(server, "getAccount").mockResolvedValue({
-      accountId: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-      sequence: "12345",
-      balances: [],
-      signers: [],
-      data: {},
-      numSubEntries: 0,
-      thresholds: [0, 0, 0],
-      flags: 0,
-    } as unknown as rpc.Api.AccountResponse);
+    vi.spyOn(server, "getAccount").mockResolvedValue(
+      new Account(
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "12345"
+      ) as unknown as rpc.Api.AccountResponse
+    );
 
     vi.spyOn(server, "simulateTransaction").mockResolvedValue({
+      _parsed: true,
+      transactionData: new SorobanDataBuilder(),
       minResourceFee: "1234",
       latestLedger: 100,
       result: {
@@ -189,7 +187,7 @@ describe("SorobanRpcClient.prepareContractCall", () => {
     } as unknown as rpc.Api.SimulateTransactionSuccessResponse);
 
     const prepared = await rpcClient.prepareContractCall(
-      "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
       "transfer",
       [nativeToScVal(100, { type: "i128" })],
       "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
@@ -212,16 +210,12 @@ describe("SorobanRpcClient.prepareContractCall", () => {
 
     const server = rpcClient.getServer();
 
-    vi.spyOn(server, "getAccount").mockResolvedValue({
-      accountId: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-      sequence: "12345",
-      balances: [],
-      signers: [],
-      data: {},
-      numSubEntries: 0,
-      thresholds: [0, 0, 0],
-      flags: 0,
-    } as unknown as rpc.Api.AccountResponse);
+    vi.spyOn(server, "getAccount").mockResolvedValue(
+      new Account(
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "12345"
+      ) as unknown as rpc.Api.AccountResponse
+    );
 
     vi.spyOn(server, "simulateTransaction").mockResolvedValue({
       error: "Contract not found",
@@ -229,7 +223,7 @@ describe("SorobanRpcClient.prepareContractCall", () => {
 
     await expect(
       rpcClient.prepareContractCall(
-        "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
         "transfer",
         [nativeToScVal(100, { type: "i128" })],
         "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
@@ -250,7 +244,7 @@ describe("SorobanRpcClient.prepareContractCall", () => {
 
     await expect(
       rpcClient.prepareContractCall(
-        "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
         "transfer",
         [nativeToScVal(100, { type: "i128" })],
         "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
@@ -267,26 +261,24 @@ describe("SorobanRpcClient.prepareContractCall", () => {
 
     const server = rpcClient.getServer();
 
-    vi.spyOn(server, "getAccount").mockResolvedValue({
-      accountId: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
-      sequence: "12345",
-      balances: [],
-      signers: [],
-      data: {},
-      numSubEntries: 0,
-      thresholds: [0, 0, 0],
-      flags: 0,
-    } as unknown as rpc.Api.AccountResponse);
+    vi.spyOn(server, "getAccount").mockResolvedValue(
+      new Account(
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "12345"
+      ) as unknown as rpc.Api.AccountResponse
+    );
 
     const simSpy = vi.spyOn(server, "simulateTransaction").mockResolvedValue({
       minResourceFee: "1234",
       latestLedger: 100,
+      _parsed: true,
+      transactionData: new SorobanDataBuilder(),
       result: { retval: xdr.ScVal.scvVoid(), auth: [] },
       events: [],
     } as unknown as rpc.Api.SimulateTransactionSuccessResponse);
 
     await rpcClient.prepareContractCall(
-      "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
       "transfer",
       [],
       "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
@@ -328,12 +320,11 @@ describe("SorobanRpcClient.submitSignedTransaction", () => {
       .mockResolvedValueOnce({
         status: rpc.Api.GetTransactionStatus.SUCCESS,
         ledger: 12345,
-        returnValue: xdr.ScVal.scvVoid(),
         resultXdr: "AAAAAA==",
       } as unknown as rpc.Api.GetTransactionResponse);
 
     const result = await rpcClient.submitSignedTransaction(
-      "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
       10,
       5
     );
@@ -370,7 +361,7 @@ describe("SorobanRpcClient.submitSignedTransaction", () => {
       } as unknown as rpc.Api.GetTransactionResponse);
 
     const result = await rpcClient.submitSignedTransaction(
-      "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
       10,
       5
     );
@@ -396,7 +387,7 @@ describe("SorobanRpcClient.submitSignedTransaction", () => {
 
     await expect(
       rpcClient.submitSignedTransaction(
-        "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==",
+        "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
         10,
         5
       )
@@ -424,7 +415,7 @@ describe("SorobanRpcClient.submitSignedTransaction", () => {
 
     await expect(
       rpcClient.submitSignedTransaction(
-        "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==",
+        "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
         10,
         3
       )
@@ -452,12 +443,11 @@ describe("SorobanRpcClient.submitSignedTransaction", () => {
       .mockResolvedValueOnce({
         status: rpc.Api.GetTransactionStatus.SUCCESS,
         ledger: 12345,
-        returnValue: xdr.ScVal.scvVoid(),
         resultXdr: "AAAAAA==",
       } as unknown as rpc.Api.GetTransactionResponse);
 
     await rpcClient.submitSignedTransaction(
-      "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
       50,
       10
     );
@@ -491,7 +481,7 @@ describe("SorobanRpcClient.submitSignedTransaction", () => {
       } as unknown as rpc.Api.GetTransactionResponse);
 
     const result = await rpcClient.submitSignedTransaction<number>(
-      "AAAAAQAAAACBmL8AAAABAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAA==",
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
       10,
       5
     );
