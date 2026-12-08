@@ -9,11 +9,17 @@ function shortId(value: string, head = 6, tail = 6): string {
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }
 
-export function FleetTable({ fleets }: { fleets: ApiFleet[] }) {
+export function FleetTable({
+  fleets,
+  emptyMessage = "No fleets indexed yet. Ensure the FleetLock indexer is running and synced.",
+}: {
+  fleets: ApiFleet[];
+  emptyMessage?: string;
+}) {
   if (fleets.length === 0) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-10 text-center text-sm text-slate-400">
-        No fleets indexed yet. Ensure the FleetLock indexer is running and synced.
+        {emptyMessage}
       </div>
     );
   }
