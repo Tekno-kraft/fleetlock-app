@@ -171,7 +171,7 @@ describe("SorobanRpcClient.prepareContractCall", () => {
       new Account(
         "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
         "12345"
-      ) as unknown as rpc.Api.AccountResponse
+      ) as unknown as Awaited<ReturnType<typeof server.getAccount>>
     );
 
     vi.spyOn(server, "simulateTransaction").mockResolvedValue({
@@ -214,7 +214,7 @@ describe("SorobanRpcClient.prepareContractCall", () => {
       new Account(
         "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
         "12345"
-      ) as unknown as rpc.Api.AccountResponse
+      ) as unknown as Awaited<ReturnType<typeof server.getAccount>>
     );
 
     vi.spyOn(server, "simulateTransaction").mockResolvedValue({
@@ -265,7 +265,7 @@ describe("SorobanRpcClient.prepareContractCall", () => {
       new Account(
         "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
         "12345"
-      ) as unknown as rpc.Api.AccountResponse
+      ) as unknown as Awaited<ReturnType<typeof server.getAccount>>
     );
 
     const simSpy = vi.spyOn(server, "simulateTransaction").mockResolvedValue({
