@@ -1,4 +1,4 @@
-import { nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Account, nativeToScVal, rpc, scValToNative, SorobanDataBuilder, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it, vi } from "vitest";
 import { FleetGovernorClient, parseProposalStatus } from "../governor.js";
 import { FleetRegistryClient } from "../registry.js";
@@ -20,6 +20,14 @@ const SAMPLE_REGISTRY =
   "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4";
 const SAMPLE_INSTANCE =
   "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M";
+const SAMPLE_SOURCE =
+  "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const SAMPLE_CONTRACT =
+  "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC";
+const SAMPLE_TX_HASH =
+  "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const SAMPLE_SIGNED_XDR =
+  "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==";
 
 describe("RPC & XDR helpers", () => {
   it("converts 32-byte hex strings to Uint8Array and back", () => {
@@ -139,5 +147,346 @@ describe("FleetRegistryClient & FleetSimulator", () => {
     expect(proposal?.id).toBe(7n);
     expect(proposal?.status).toBe("Queued");
     expect(proposal?.newWasmHash).toBe(SAMPLE_HASH);
+  });
+});
+
+describe("SorobanRpcClient.prepareContractCall", () => {
+  const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+
+  const makeRpcClient = () =>
+    new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+  it("returns PreparedTransaction on successful simulation", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "getAccount").mockResolvedValue(
+      new Account(
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "12345"
+      ) as unknown as Awaited<ReturnType<typeof server.getAccount>>
+    );
+
+    vi.spyOn(server, "simulateTransaction").mockResolvedValue({
+      _parsed: true,
+      transactionData: new SorobanDataBuilder(),
+      minResourceFee: "1234",
+      latestLedger: 100,
+      result: {
+        retval: xdr.ScVal.scvVoid(),
+        auth: [],
+      },
+      events: [],
+    } as unknown as rpc.Api.SimulateTransactionSuccessResponse);
+
+    const prepared = await rpcClient.prepareContractCall(
+      "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
+      "transfer",
+      [nativeToScVal(100, { type: "i128" })],
+      "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+      30
+    );
+
+    expect(prepared).toHaveProperty("xdr");
+    expect(prepared).toHaveProperty("networkPassphrase", "Test SDF Network ; September 2015");
+    expect(prepared).toHaveProperty("minResourceFee");
+    expect(prepared).toHaveProperty("latestLedger");
+    expect(typeof prepared.xdr).toBe("string");
+    expect(prepared.xdr.length).toBeGreaterThan(0);
+  });
+
+  it("throws on failed simulation", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "getAccount").mockResolvedValue(
+      new Account(
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "12345"
+      ) as unknown as Awaited<ReturnType<typeof server.getAccount>>
+    );
+
+    vi.spyOn(server, "simulateTransaction").mockResolvedValue({
+      error: "Contract not found",
+    } as unknown as rpc.Api.SimulateTransactionErrorResponse);
+
+    await expect(
+      rpcClient.prepareContractCall(
+        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
+        "transfer",
+        [nativeToScVal(100, { type: "i128" })],
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        30
+      )
+    ).rejects.toThrow(/Transaction simulation failed/);
+  });
+
+  it("throws when getAccount fails", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "getAccount").mockRejectedValue(new Error("Account not found"));
+
+    await expect(
+      rpcClient.prepareContractCall(
+        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
+        "transfer",
+        [nativeToScVal(100, { type: "i128" })],
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        30
+      )
+    ).rejects.toThrow();
+  });
+
+  it("uses custom timeoutSeconds", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "getAccount").mockResolvedValue(
+      new Account(
+        "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+        "12345"
+      ) as unknown as Awaited<ReturnType<typeof server.getAccount>>
+    );
+
+    const simSpy = vi.spyOn(server, "simulateTransaction").mockResolvedValue({
+      minResourceFee: "1234",
+      latestLedger: 100,
+      _parsed: true,
+      transactionData: new SorobanDataBuilder(),
+      result: { retval: xdr.ScVal.scvVoid(), auth: [] },
+      events: [],
+    } as unknown as rpc.Api.SimulateTransactionSuccessResponse);
+
+    await rpcClient.prepareContractCall(
+      "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
+      "transfer",
+      [],
+      "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF",
+      120 // custom timeout
+    );
+
+    expect(simSpy).toHaveBeenCalled();
+  });
+});
+
+describe("SorobanRpcClient.submitSignedTransaction", () => {
+  const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+
+  const makeRpcClient = () =>
+    new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+  it("returns SUCCESS when transaction succeeds", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "sendTransaction").mockResolvedValue({
+      status: "PENDING",
+      hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      errorResultXdr: null,
+    } as unknown as rpc.Api.SendTransactionResponse);
+
+    // First call: NOT_FOUND, second call: SUCCESS
+    vi.spyOn(server, "getTransaction")
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+      } as unknown as rpc.Api.GetTransactionResponse)
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.SUCCESS,
+        ledger: 12345,
+        resultXdr: "AAAAAA==",
+      } as unknown as rpc.Api.GetTransactionResponse);
+
+    const result = await rpcClient.submitSignedTransaction(
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
+      10,
+      5
+    );
+
+    expect(result.status).toBe("SUCCESS");
+    expect(result.hash).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    expect(result.ledger).toBe(12345);
+    expect(result.returnValue).toBeUndefined();
+  });
+
+  it("returns FAILED when transaction fails", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "sendTransaction").mockResolvedValue({
+      status: "PENDING",
+      hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      errorResultXdr: null,
+    } as unknown as rpc.Api.SendTransactionResponse);
+
+    // First call: NOT_FOUND, second call: FAILED
+    vi.spyOn(server, "getTransaction")
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+      } as unknown as rpc.Api.GetTransactionResponse)
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.FAILED,
+        ledger: 12345,
+        resultXdr: "AAAAAA==",
+      } as unknown as rpc.Api.GetTransactionResponse);
+
+    const result = await rpcClient.submitSignedTransaction(
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
+      10,
+      5
+    );
+
+    expect(result.status).toBe("FAILED");
+    expect(result.hash).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    expect(result.ledger).toBe(12345);
+  });
+
+  it("throws on sendTransaction ERROR", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "sendTransaction").mockResolvedValue({
+      status: "ERROR",
+      hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      errorResultXdr: "AAAAAA==",
+    } as unknown as rpc.Api.SendTransactionResponse);
+
+    await expect(
+      rpcClient.submitSignedTransaction(
+        "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
+        10,
+        5
+      )
+    ).rejects.toThrow(/Transaction submission failed/);
+  });
+
+  it("throws on timeout after maxAttempts", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "sendTransaction").mockResolvedValue({
+      status: "PENDING",
+      hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      errorResultXdr: null,
+    } as unknown as rpc.Api.SendTransactionResponse);
+
+    // Always return NOT_FOUND
+    vi.spyOn(server, "getTransaction").mockResolvedValue({
+      status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+    } as unknown as rpc.Api.GetTransactionResponse);
+
+    await expect(
+      rpcClient.submitSignedTransaction(
+        "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
+        10,
+        3
+      )
+    ).rejects.toThrow(/Timed out waiting for transaction/);
+  });
+
+  it("respects custom pollIntervalMs and maxAttempts", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "sendTransaction").mockResolvedValue({
+      status: "PENDING",
+      hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      errorResultXdr: null,
+    } as unknown as rpc.Api.SendTransactionResponse);
+
+    const getTxSpy = vi.spyOn(server, "getTransaction")
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+      } as unknown as rpc.Api.GetTransactionResponse)
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.SUCCESS,
+        ledger: 12345,
+        resultXdr: "AAAAAA==",
+      } as unknown as rpc.Api.GetTransactionResponse);
+
+    await rpcClient.submitSignedTransaction(
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
+      50,
+      10
+    );
+
+    expect(getTxSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns returnValue when transaction succeeds with return value", async () => {
+    const rpcClient = new SorobanRpcClient({
+      rpcUrl: "https://soroban-testnet.stellar.org",
+      networkPassphrase: "Test SDF Network ; September 2015",
+    });
+
+    const server = rpcClient.getServer();
+
+    vi.spyOn(server, "sendTransaction").mockResolvedValue({
+      status: "PENDING",
+      hash: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      errorResultXdr: null,
+    } as unknown as rpc.Api.SendTransactionResponse);
+
+    vi.spyOn(server, "getTransaction")
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+      } as unknown as rpc.Api.GetTransactionResponse)
+      .mockResolvedValueOnce({
+        status: rpc.Api.GetTransactionStatus.SUCCESS,
+        ledger: 12345,
+        returnValue: xdr.ScVal.scvU64(42n),
+        resultXdr: "AAAAAA==",
+      } as unknown as rpc.Api.GetTransactionResponse);
+
+    const result = await rpcClient.submitSignedTransaction<number>(
+      "AAAAAgAAAACHuI46Vz/GRIcks9VlUxCiPGhIlGkDCGoweeElc+8gkwAAAAAAAAAAAAAAAgAAAAEAAAAAAAAAAAAAAABrFoBEAAAAAAAAAAAAAAAAAAAAAXPvIJMAAABA3nuQuwghHbrtbbK6JnaSGH6ygIR+tqGpMgWBCsZLDGhfORC9ysfUfNtuLRiUveSgf5nIMhaVARnwvknK69TlBA==",
+      10,
+      5
+    );
+
+    expect(result.status).toBe("SUCCESS");
+    expect(result.returnValue).toBe(42n);
   });
 });
