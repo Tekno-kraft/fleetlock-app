@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, AlertTriangle, Clock, Boxes, ShieldAlert } from "lucide-react";
+import {
+  RefreshCw,
+  AlertTriangle,
+  Clock,
+  Boxes,
+  ShieldAlert,
+  Search,
+  X,
+} from "lucide-react";
 import { FleetTable } from "@/components/FleetTable";
 import {
   listFleets,
@@ -10,12 +18,35 @@ import {
   type ApiFleet,
   type ApiProposal,
 } from "@/lib/api";
+import {
+  filterFleet,
+  filterProposals,
+  type FleetStatusFilter,
+  type ProposalStatusFilter,
+} from "@/lib/dashboard-filters";
+
+const FLEET_STATUS_FILTERS: FleetStatusFilter[] = [
+  "All",
+  "Active",
+  "Paused",
+];
+const PROPOSAL_STATUS_FILTERS: ProposalStatusFilter[] = [
+  "All",
+  "Pending",
+  "Queued",
+  "Executed",
+  "Vetoed",
+];
 
 export default function DashboardPage() {
   const [fleets, setFleets] = useState<ApiFleet[]>([]);
   const [proposals, setProposals] = useState<ApiProposal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fleetSearch, setFleetSearch] = useState("");
+  const [fleetStatus, setFleetStatus] = useState<FleetStatusFilter>("All");
+  const [proposalStatus, setProposalStatus] =
+    useState<ProposalStatusFilter>("All");
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -45,6 +76,9 @@ export default function DashboardPage() {
     (p) => p.status === "Pending" || p.status === "Queued"
   ).length;
   const pausedCount = fleets.filter((f) => f.paused).length;
+  const filteredFleets = filterFleet(fleets, fleetSearch, fleetStatus);
+  const filteredProposals = filterProposals(proposals, proposalStatus);
+  const visibleProposals = filteredProposals.slice(0, 6);
 
   return (
     <div className="space-y-8">
@@ -118,19 +152,112 @@ export default function DashboardPage() {
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">Fleets</h2>
-        <FleetTable fleets={fleets} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-white">Fleets</h2>
+          <p className="text-sm text-slate-400" aria-live="polite">
+            Showing {filteredFleets.length} of {fleets.length} fleets
+          </p>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-sm">
+            <label htmlFor="fleet-search" className="sr-only">
+              Search fleets by tag, label, or governor ID
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              id="fleet-search"
+              type="search"
+              value={fleetSearch}
+              onChange={(event) => setFleetSearch(event.target.value)}
+              placeholder="Search fleets..."
+              className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-9 pr-10 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+            {fleetSearch && (
+              <button
+                type="button"
+                onClick={() => setFleetSearch("")}
+                aria-label="Clear fleet search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <div
+            role="group"
+            aria-label="Filter fleets by status"
+            className="inline-flex w-fit rounded-lg border border-slate-700 bg-slate-900 p-1"
+          >
+            {FLEET_STATUS_FILTERS.map((status) => (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={fleetStatus === status}
+                onClick={() => setFleetStatus(status)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                  fleetStatus === status
+                    ? "bg-indigo-500/20 text-indigo-200"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
+        </div>
+        <FleetTable
+          fleets={filteredFleets}
+          emptyMessage={
+            fleets.length === 0
+              ? "No fleets indexed yet. Ensure the FleetLock indexer is running and synced."
+              : "No results match the current search and filters."
+          }
+        />
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-white">Recent Proposals</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-white">Recent Proposals</h2>
+          <p className="text-sm text-slate-400" aria-live="polite">
+            Showing {visibleProposals.length} of {filteredProposals.length}{" "}
+            matching proposals
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Filter proposals by status"
+          className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-700 bg-slate-900 p-1"
+        >
+          {PROPOSAL_STATUS_FILTERS.map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={proposalStatus === status}
+              onClick={() => setProposalStatus(status)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                proposalStatus === status
+                  ? "bg-indigo-500/20 text-indigo-200"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
         {proposals.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
             No upgrade proposals found.
           </div>
+        ) : filteredProposals.length === 0 ? (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-8 text-center text-sm text-slate-400">
+            No results match this status.
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {proposals.slice(0, 6).map((p) => (
+            {visibleProposals.map((p) => (
               <Link
                 key={`${p.governor}:${p.id}`}
                 href={`/proposals/${encodeURIComponent(
